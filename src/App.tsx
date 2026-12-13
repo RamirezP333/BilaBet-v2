@@ -843,6 +843,130 @@ function App() {
       }
     }
 
+    /*
+    * RESULTADO DEL PARTIDO
+    *
+    * "Bilawal gana" implica "Bilawal gana o empata",
+    * por lo que no tiene sentido permitir ambas.
+    */
+    const resultMarkets = new Set([
+      'RESULT_WIN',
+      'RESULT_WIN_DRAW',
+    ])
+
+    if (resultMarkets.has(market.market_type)) {
+      const conflictingResult = selectedMarkets.find(
+        (selected) =>
+          resultMarkets.has(selected.market_type) &&
+          selected.market_type !== market.market_type,
+      )
+
+      if (conflictingResult) {
+        return 'No puedes combinar "Bilawal gana" con "Bilawal gana o empata".'
+      }
+    }
+
+    /*
+    * AMBOS MARCAN - PARTIDO COMPLETO
+    */
+    if (
+      market.market_type === 'BTTS_YES' &&
+      selectedMarkets.some(
+        (selected) => selected.market_type === 'BTTS_NO',
+      )
+    ) {
+      return 'No puedes combinar "Ambos marcan - Sí" con "Ambos marcan - No".'
+    }
+
+    if (
+      market.market_type === 'BTTS_NO' &&
+      selectedMarkets.some(
+        (selected) => selected.market_type === 'BTTS_YES',
+      )
+    ) {
+      return 'No puedes combinar "Ambos marcan - Sí" con "Ambos marcan - No".'
+    }
+
+    /*
+    * AMBOS MARCAN - RELACIÓN CON 1ª PARTE
+    *
+    * Partido Sí + 1ª parte Sí:
+    * la segunda apuesta está implícitamente contenida en la primera.
+    *
+    * Partido No + 1ª parte Sí:
+    * matemáticamente imposible.
+    *
+    * Partido No + 1ª parte No:
+    * redundante.
+    *
+    * Partido Sí + 1ª parte No:
+    * sí tiene sentido y se permite.
+    */
+    if (
+      market.market_type === 'BTTS_FIRST_HALF_YES' &&
+      selectedMarkets.some(
+        (selected) =>
+          selected.market_type === 'BTTS_YES' ||
+          selected.market_type === 'BTTS_NO',
+      )
+    ) {
+      return 'No puedes combinar "Ambos marcan 1ª parte - Sí" con el mercado de Ambos marcan del partido completo.'
+    }
+
+    if (
+      market.market_type === 'BTTS_FIRST_HALF_NO' &&
+      selectedMarkets.some(
+        (selected) => selected.market_type === 'BTTS_NO',
+      )
+    ) {
+      return 'No puedes combinar "Ambos marcan - No" con "Ambos marcan 1ª parte - No".'
+    }
+
+    /*
+    * MISMO BLOQUEO EN EL SENTIDO INVERSO
+    */
+    if (
+      market.market_type === 'BTTS_YES' &&
+      selectedMarkets.some(
+        (selected) =>
+          selected.market_type === 'BTTS_FIRST_HALF_YES',
+      )
+    ) {
+      return 'No puedes combinar "Ambos marcan - Sí" con "Ambos marcan 1ª parte - Sí".'
+    }
+
+    if (
+      market.market_type === 'BTTS_NO' &&
+      selectedMarkets.some(
+        (selected) =>
+          selected.market_type === 'BTTS_FIRST_HALF_YES' ||
+          selected.market_type === 'BTTS_FIRST_HALF_NO',
+      )
+    ) {
+      return 'No puedes combinar "Ambos marcan - No" con el mercado de Ambos marcan de la 1ª parte.'
+    }
+
+    if (
+      market.market_type === 'BTTS_FIRST_HALF_YES' &&
+      selectedMarkets.some(
+        (selected) => selected.market_type === 'BTTS_NO',
+      )
+    ) {
+      return 'No puedes combinar "Ambos marcan 1ª parte - Sí" con "Ambos marcan - No".'
+    }
+
+    if (
+      market.market_type === 'BTTS_FIRST_HALF_NO' &&
+      selectedMarkets.some(
+        (selected) => selected.market_type === 'BTTS_NO',
+      )
+    ) {
+      return 'No puedes combinar "Ambos marcan 1ª parte - No" con "Ambos marcan - No".'
+    }
+
+    /*
+    * MERCADOS DE JUGADOR
+    */
     if (
       market.market_type === 'PLAYER_GOAL_OR_ASSIST' &&
       market.player_id
