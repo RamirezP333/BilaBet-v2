@@ -825,6 +825,24 @@ function App() {
       }
     }
 
+    const matchCardMarkets = new Set([
+      'MATCH_CARDS_1_PLUS',
+      'MATCH_CARDS_2_PLUS',
+      'MATCH_CARDS_3_PLUS',
+    ])
+
+    if (matchCardMarkets.has(market.market_type)) {
+      const conflictingMatchCards = selectedMarkets.find(
+        (selected) =>
+          matchCardMarkets.has(selected.market_type) &&
+          selected.market_type !== market.market_type,
+      )
+
+      if (conflictingMatchCards) {
+        return 'Solo puedes apostar a uno de los mercados de tarjetas totales (1+, 2+ o 3+) por ronda.'
+      }
+    }
+
     if (
       market.market_type === 'PLAYER_GOAL_OR_ASSIST' &&
       market.player_id
