@@ -800,11 +800,84 @@ function App() {
     }))
   }
 
+  function getMarketConflict(market: Market, currentSlip: Record<string, number>) {
+    const selectedMarkets = Object.keys(currentSlip)
+      .map((marketId) => markets.find((item) => item.id === marketId))
+      .filter((item): item is Market => !!item)
+
+    const teamGoalMarkets = new Set([
+      'TEAM_GOALS_3_PLUS',
+      'TEAM_GOALS_4_PLUS',
+      'TEAM_GOALS_5_PLUS',
+      'TEAM_GOALS_6_PLUS',
+      'TEAM_GOALS_7_PLUS',
+    ])
+
+    if (teamGoalMarkets.has(market.market_type)) {
+      const conflictingTeamGoal = selectedMarkets.find(
+        (selected) =>
+          teamGoalMarkets.has(selected.market_type) &&
+          selected.market_type !== market.market_type,
+      )
+
+      if (conflictingTeamGoal) {
+        return 'Solo puedes apostar a uno de los mercados de goles de Bilawal (3+, 4+, 5+, 6+ o 7+) por ronda.'
+      }
+    }
+
+    if (
+      market.market_type === 'PLAYER_GOAL_OR_ASSIST' &&
+      market.player_id
+    ) {
+      const conflictingMarket = selectedMarkets.find(
+        (selected) =>
+          selected.player_id === market.player_id &&
+          (selected.market_type === 'PLAYER_GOAL' ||
+            selected.market_type === 'PLAYER_ASSIST'),
+      )
+
+      if (conflictingMarket) {
+        return 'No puedes combinar "marca o asiste" con "marca" o "asiste" del mismo jugador.'
+      }
+    }
+
+    if (
+      (market.market_type === 'PLAYER_GOAL' ||
+        market.market_type === 'PLAYER_ASSIST') &&
+      market.player_id
+    ) {
+      const conflictingMarket = selectedMarkets.find(
+        (selected) =>
+          selected.player_id === market.player_id &&
+          selected.market_type === 'PLAYER_GOAL_OR_ASSIST',
+      )
+
+      if (conflictingMarket) {
+        return 'No puedes combinar "marca" o "asiste" con "marca o asiste" del mismo jugador.'
+      }
+    }
+
+    return null
+  }
+
   function addMarketToSlip(market: Market) {
-    setBetSlip((current) => ({
-      ...current,
-      [market.id]: current[market.id] || 1,
-    }))
+    setBetSlip((current) => {
+      if (Object.prototype.hasOwnProperty.call(current, market.id)) {
+        return current
+      }
+
+      const conflict = getMarketConflict(market, current)
+
+      if (conflict) {
+        alert(conflict)
+        return current
+      }
+
+      return {
+        ...current,
+        [market.id]: 1,
+      }
+    })
   }
 
   function removeMarketFromSlip(marketId: string) {
@@ -1710,6 +1783,7 @@ function App() {
                       <div className="market-accordion-body">
                         {groupMarkets.map((market) => {
                           const alreadyAdded = Object.prototype.hasOwnProperty.call(betSlip, market.id)
+                          const marketConflict = getMarketConflict(market, betSlip)
 
                           return (
                             <div className="market-card" key={market.id}>
@@ -1720,10 +1794,10 @@ function App() {
 
                               <button
                                 className={`small-btn ${alreadyAdded ? 'added' : ''}`}
-                                disabled={alreadyAdded}
+                                disabled={alreadyAdded || !!marketConflict}
                                 onClick={() => addMarketToSlip(market)}
                               >
-                                {alreadyAdded ? 'Añadido ✓' : 'Añadir'}
+                                {alreadyAdded ? 'Añadido ✓' : marketConflict ? 'No disponible' : 'Añadir'}
                               </button>
                             </div>
                           )

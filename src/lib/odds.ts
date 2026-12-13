@@ -105,7 +105,7 @@ const assistMinOdds: Record<PlayerPosition, number> = {
 
 const goalOrAssistMinOdds: Record<PlayerPosition, number> = {
   portero: 3.0,
-  defensa: 2.5,
+  defensa: 2.4,
   medio: 1.9,
   delantero: 1.7,
 }
@@ -394,7 +394,10 @@ function calcGoalOrAssistOdds(player: Player, stats: PlayerMatchStat[]) {
   const s = statsForPlayer(player.id, stats)
   const initialOdds = getInitialPlayerOdds(player, 'PLAYER_GOAL_OR_ASSIST')
 
-  return calcPlayerOdds(
+  const goalOdds = calcGoalOdds(player, stats)
+  const assistOdds = calcAssistOdds(player, stats)
+
+  const rawGoalOrAssistOdds = calcPlayerOdds(
     player,
     stats,
     'PLAYER_GOAL_OR_ASSIST',
@@ -404,6 +407,10 @@ function calcGoalOrAssistOdds(player: Player, stats: PlayerMatchStat[]) {
     s.goalOrAssistMatches,
     Math.min(s.sinceGoal, s.sinceAssist),
   )
+
+  // "Marca o asiste" is a superset of both individual events, so it can
+  // never have worse (higher) odds than either of them.
+  return oneDecimal(Math.min(rawGoalOrAssistOdds, goalOdds, assistOdds))
 }
 
 function calcCardOdds(player: Player, stats: PlayerMatchStat[]) {
@@ -631,41 +638,6 @@ export function generateMarketsForRound(
       sort_order: 7,
     },
     {
-      market_type: 'TEAM_GOALS_3_PLUS',
-      player_id: null,
-      label: 'Bilawal marca 3+ goles',
-      odds: teamGoalsOdds(rounds, 'TEAM_GOALS_3_PLUS'),
-      sort_order: 10,
-    },
-    {
-      market_type: 'TEAM_GOALS_4_PLUS',
-      player_id: null,
-      label: 'Bilawal marca 4+ goles',
-      odds: teamGoalsOdds(rounds, 'TEAM_GOALS_4_PLUS'),
-      sort_order: 11,
-    },
-    {
-      market_type: 'TEAM_GOALS_5_PLUS',
-      player_id: null,
-      label: 'Bilawal marca 5+ goles',
-      odds: teamGoalsOdds(rounds, 'TEAM_GOALS_5_PLUS'),
-      sort_order: 12,
-    },
-    {
-      market_type: 'TEAM_GOALS_6_PLUS',
-      player_id: null,
-      label: 'Bilawal marca 6+ goles',
-      odds: teamGoalsOdds(rounds, 'TEAM_GOALS_6_PLUS'),
-      sort_order: 13,
-    },
-    {
-      market_type: 'TEAM_GOALS_7_PLUS',
-      player_id: null,
-      label: 'Bilawal marca 7+ goles',
-      odds: teamGoalsOdds(rounds, 'TEAM_GOALS_7_PLUS'),
-      sort_order: 14,
-    },
-    {
       market_type: 'MATCH_CARDS_1_PLUS',
       player_id: null,
       label: 'Total tarjetas del partido: 1+',
@@ -690,6 +662,74 @@ export function generateMarketsForRound(
 
   const sortedPlayers = [...players].sort((a, b) =>
     a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }),
+  )
+
+  // Nested goal thresholds must respect the event hierarchy:
+  // 3+ is more likely than 4+, which is more likely than 5+, etc.
+  // Therefore their odds must be non-decreasing.
+  const teamGoalOdds3 = teamGoalsOdds(rounds, 'TEAM_GOALS_3_PLUS')
+  const teamGoalOdds4 = Math.max(
+    teamGoalsOdds(rounds, 'TEAM_GOALS_4_PLUS'),
+    teamGoalOdds3,
+  )
+  const teamGoalOdds5 = Math.max(
+    teamGoalsOdds(rounds, 'TEAM_GOALS_5_PLUS'),
+    teamGoalOdds4,
+  )
+  const teamGoalOdds6 = Math.max(
+    teamGoalsOdds(rounds, 'TEAM_GOALS_6_PLUS'),
+    teamGoalOdds5,
+  )
+  const teamGoalOdds7 = Math.max(
+    teamGoalsOdds(rounds, 'TEAM_GOALS_7_PLUS'),
+    teamGoalOdds6,
+  )
+
+  // Keep the relationship above after rounding to one decimal place.
+  const normalizedTeamGoalOdds = [
+    oneDecimal(teamGoalOdds3),
+    oneDecimal(teamGoalOdds4),
+    oneDecimal(teamGoalOdds5),
+    oneDecimal(teamGoalOdds6),
+    oneDecimal(teamGoalOdds7),
+  ]
+
+  markets.push(
+    {
+      market_type: 'TEAM_GOALS_3_PLUS',
+      player_id: null,
+      label: 'Bilawal marca 3+ goles',
+      odds: normalizedTeamGoalOdds[0],
+      sort_order: 10,
+    },
+    {
+      market_type: 'TEAM_GOALS_4_PLUS',
+      player_id: null,
+      label: 'Bilawal marca 4+ goles',
+      odds: normalizedTeamGoalOdds[1],
+      sort_order: 11,
+    },
+    {
+      market_type: 'TEAM_GOALS_5_PLUS',
+      player_id: null,
+      label: 'Bilawal marca 5+ goles',
+      odds: normalizedTeamGoalOdds[2],
+      sort_order: 12,
+    },
+    {
+      market_type: 'TEAM_GOALS_6_PLUS',
+      player_id: null,
+      label: 'Bilawal marca 6+ goles',
+      odds: normalizedTeamGoalOdds[3],
+      sort_order: 13,
+    },
+    {
+      market_type: 'TEAM_GOALS_7_PLUS',
+      player_id: null,
+      label: 'Bilawal marca 7+ goles',
+      odds: normalizedTeamGoalOdds[4],
+      sort_order: 14,
+    },
   )
 
   let order = 100
